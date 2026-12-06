@@ -724,6 +724,21 @@
       border-radius: 10px;
       border: 1px solid var(--border);
     }
+    .home-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      flex-shrink: 0;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .home-btn:active { transform: scale(0.95); background: var(--surface-2); }
   </style>
 </head>
 <body>
@@ -731,6 +746,7 @@
     <!-- Top Header -->
     <header class="header">
       <div class="brand">
+        <a href="index.html" class="home-btn" aria-label="Back to main screen" title="Main Screen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></a>
         <span class="brand-dot"></span>
         <span>DartKeeper</span>
       </div>
