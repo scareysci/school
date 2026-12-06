@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ShuffleKeeper — Virtual Shuffleboard Scorekeeper</title>
+  <style>
+    :root {
+      --bg: #0c1015;
+      --surface: #151c24;
+      --surface-2: #1e2834;
+      --border: #2a3747;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --p1: #ef4444;
+      --p1-light: #fca5a5;
+      --p1-bg: rgba(239, 68, 68, 0.14);
+      --p2: #38bdf8;
+      --p2-light: #bae6fd;
+      --p2-bg: rgba(56, 189, 248, 0.14);
+      --gold: #f59e0b;
+      --gold-bg: rgba(245, 158, 11, 0.15);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: calc(8px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+      gap: 8px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-puck {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fca5a5, #dc2626);
+      border: 1.5px solid #cbd5e1;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn, .game-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      height: 36px;
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .game-pill {
+      background: var(--surface-2);
+    }
+
+    .icon-btn:active, .game-pill:active {
+      transform: scale(0.96);
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .scoreboard.single {
+      grid-template-columns: 1fr;
+    }
+
+    .player-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .player-card.active.p1 {
+      border-color: var(--p1);
+      background: linear-gradient(180deg, var(--p1-bg), var(--surface));
+    }
+
+    .player-card.active.p2 {
+      border-color: var(--p2);
+      background: linear-gradient(180deg, var(--p2-bg), var(--surface));
+    }
+
+    .player-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .player-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .player-card.active .player-name {
+      color: var(--text);
+    }
+
+    .puck-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .puck-dot.p1 { background: var(--p1); }
+    .puck-dot.p2 { background: var(--p2); }
+
+    .turn-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .player-card.active.p1 .turn-badge {
+      display: inline-block;
+      background: var(--p1);
+      color: #fff;
+    }
+
+    .player-card.active.p2 .turn-badge {
+      display: inline-block;
+      background: var(--p2);
+      color: #06131f;
+    }
+
+    .player-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .player-score {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .puck-rack {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .rack-puck {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid #475569;
+      opacity: 0.28;
+    }
+
+    .rack-puck.avail.p1 {
+      background: var(--p1);
+      border-color: #fecaca;
+      opacity: 1;
+    }
+
+    .rack-puck.avail.p2 {
+      background: var(--p2);
+      border-color: #e0f2fe;
+      opacity: 1;
+    }
+
+    /* Frame Status Bar */
+    .frame-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .frame-live {
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Win Advisor */
+    .advisor {
+      background: var(--gold-bg);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 12px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .advisor.hidden {
+      display: none;
+    }
+
+    .advisor-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .advisor-combos {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .combo-pill {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    /* Shuffleboard Table */
+    .table-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 290px;
+      max-height: 410px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #10151c;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      padding: 8px;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .table-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(0, 0, 0, 0.45);
+      padding: 3px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .board-surface {
+      position: relative;
+      width: 100%;
+      max-width: 260px;
+      height: 100%;
+      min-height: 265px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #c9975b 0%, #deb276 25%, #e5be86 50%, #deb276 75%, #c9975b 100%);
+      border: 6px solid #3f2718;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.6);
+      overflow: visible;
+      cursor: crosshair;
+    }
+
+    /* Hanger lip at top */
+    .zone-hanger {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 12%;
+      background: rgba(245, 158, 11, 0.16);
+      border-bottom: 2px dashed rgba(120, 53, 15, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      pointer-events: none;
+    }
+
+    .zone-3 {
+      position: absolute;
+      top: 12%;
+      left: 0;
+      right: 0;
+      height: 22%;
+      border-bottom: 2px solid #5c2d12;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      pointer-events: none;
+    }
+
+    .zone-2 {
+      position: absolute;
+      top: 34%;
+      left: 0;
+      right: 0;
+      height: 24%;
+      border-bottom: 2px solid #5c2d12;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      pointer-events: none;
+    }
+
+    .zone-1 {
+      position: absolute;
+      top: 58%;
+      left: 0;
+      right: 0;
+      height: 26%;
+      border-bottom: 2px solid #7f1d1d;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      pointer-events: none;
+    }
+
+    .zone-foul {
+      position: absolute;
+      top: 84%;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      pointer-events: none;
+    }
+
+    .zone-tag {
+      font-size: 13px;
+      font-weight: 900;
+      color: rgba(63, 39, 24, 0.78);
+      letter-spacing: 0.02em;
+    }
+
+    .zone-hanger .zone-tag {
+      font-size: 11px;
+      color: #92400e;
+    }
+
+    .zone-foul .zone-tag {
+      font-size: 11px;
+      color: rgba(127, 29, 29, 0.85);
+    }
+
+    /* Placed Pucks */
+    .puck {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 3px solid #e2e8f0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 2px 3px rgba(255, 255, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+      color: #fff;
+      cursor: grab;
+      z-index: 5;
+      transition: box-shadow 0.15s;
+    }
+
+    .puck.p1 {
+      background: radial-gradient(circle at 35% 30%, #f87171, #b91c1c);
+    }
+
+    .puck.p2 {
+      background: radial-gradient(circle at 35% 30%, #7dd3fc, #0284c7);
+    }
+
+    .puck.scoring {
+      box-shadow: 0 0 0 3px #f59e0b, 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .puck.dragging {
+      cursor: grabbing;
+      transform: translate(-50%, -50%) scale(1.14);
+      z-index: 20;
+    }
+
+    /* Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    .ctrl-btn {
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.97);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .ctrl-btn.gutter {
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .ctrl-btn.primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @media (min-width: 520px) {
+      .modal-backdrop { align-items: center; }
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 85dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .modal-close {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .seg-group, .game-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .seg-btn {
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    .game-card {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .game-card.active {
+      border-color: var(--p2);
+      background: var(--p2-bg);
+    }
+
+    .game-card-title { font-size: 14px; font-weight: 800; }
+    .game-card-desc { font-size: 11px; color: var(--muted); }
+
+    .text-input {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 15px;
+      font-weight: 600;
+      width: 100%;
+    }
+
+    .rules-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .rules-tab {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .rules-tab.active {
+      background: var(--p2);
+      border-color: var(--p2);
+      color: #06131f;
+    }
+
+    .rules-section {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .rules-section h4 {
+      margin: 0 0 6px;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--p2);
+    }
+
+    .rules-section p, .rules-section ul {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 13.5px;
+    }
+
+    .rules-section ul { padding-left: 18px; }
+
+    .winner-banner { text-align: center; padding: 12px 6px; }
+    .winner-trophy { font-size: 46px; line-height: 1; margin-bottom: 8px; }
+    .winner-title { font-size: 22px; font-weight: 900; margin-bottom: 4px; }
+    .winner-sub { color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-puck"></span>
+        <span>ShuffleKeeper</span>
+      </div>
+      <div class="header-actions">
+        <button class="game-pill" id="btnOpenSetup">
+          <span id="headerGameLabel">Knock Off • 2P</span>
+          <span>▾</span>
+        </button>
+        <button class="icon-btn" id="btnOpenRules">? Rules</button>
+        <button class="icon-btn" id="btnSound">🔊</button>
+      </div>
+    </header>
+
+    <section class="scoreboard" id="scoreboard"></section>
+
+    <section class="frame-bar">
+      <span id="frameLabel">Frame 1</span>
+      <span class="frame-live" id="frameLiveLabel">Tap board to place puck</span>
+    </section>
+
+    <section class="advisor hidden" id="advisorBanner">
+      <span class="advisor-label" id="advisorLabel">To Win</span>
+      <div class="advisor-combos" id="advisorCombos"></div>
+    </section>
+
+    <main class="table-wrap">
+      <div class="board-surface" id="boardSurface">
+        <div class="zone-hanger"><span class="zone-tag">HANGER (4)</span></div>
+        <div class="zone-3"><span class="zone-tag">3 PTS</span></div>
+        <div class="zone-2"><span class="zone-tag">2 PTS</span></div>
+        <div class="zone-1"><span class="zone-tag">1 PT</span></div>
+        <div class="zone-foul"><span class="zone-tag">SHORT (0)</span></div>
+      </div>
+      <div class="table-hint">Tap to place • Drag puck to adjust or knock off</div>
+    </main>
+
+    <footer class="controls">
+      <button class="ctrl-btn gutter" id="btnGutter">Off / Gutter</button>
+      <button class="ctrl-btn" id="btnUndo" disabled>↩ Undo</button>
+      <button class="ctrl-btn primary" id="btnScoreFrame">Score Frame →</button>
+    </footer>
+  </div>
+
+  <!-- Setup Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Shuffleboard Setup</span>
+        <button class="modal-close" data-close="setupModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label">Players</span>
+          <div class="seg-group">
+            <button class="seg-btn" id="btnMode1P">1 Player (Solo)</button>
+            <button class="seg-btn active" id="btnMode2P">2 Players (VS)</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label">Select Game</span>
+          <div class="game-grid" id="gameGrid"></div>
+        </div>
+
+        <div id="targetScoreGroup" style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label">Winning Score</span>
+          <div class="seg-group">
+            <button class="seg-btn active" id="btnTarget15">15 Points</button>
+            <button class="seg-btn" id="btnTarget21">21 Points</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label">Player Names</span>
+          <input type="text" class="text-input" id="inputP1" placeholder="Red" maxlength="16" />
+          <input type="text" class="text-input" id="inputP2" placeholder="Blue" maxlength="16" />
+        </div>
+
+        <button class="ctrl-btn primary" id="btnStartGame" style="width:100%;">Start New Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div class="modal-backdrop" id="rulesModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="rulesModalTitle">Game Rules</span>
+        <button class="modal-close" data-close="rulesModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="rules-tabs" id="rulesTabs"></div>
+        <div id="rulesContent" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Match Complete</span>
+        <button class="modal-close" data-close="winnerModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="winner-banner">
+          <div class="winner-trophy">🏆</div>
+          <div class="winner-title" id="winnerTitle">Red Wins!</div>
+          <div class="winner-sub" id="winnerSub">Final score: 15 – 11</div>
+        </div>
+        <button class="ctrl-btn primary" id="btnPlayAgain" style="width:100%;">Play Again</button>
+        <button class="ctrl-btn" id="btnChangeGameFromWin" style="width:100%;">Change Game</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const GAMES = [
+        { id: 'knockoff', name: 'Knock Off', shortDesc: 'Classic lead-puck scoring' },
+        { id: 'horsecollar', name: 'Horse Collar', shortDesc: '3-pt & Hangers only to 51' },
+        { id: 'allscore', name: 'All-Score 21', shortDesc: 'Every scoring puck counts' },
+        { id: 'tenframe', name: '10-Frame', shortDesc: 'Highest total in 10 frames' }
+      ];
+
+      const RULES = {
+        knockoff: {
+          title: 'Knock Off (Classic)',
+          objective: 'Be the first player to reach 15 (or 21) points by sliding pucks furthest down the board.',
+          scoring: [
+            'Players alternate sliding 4 pucks each per frame.',
+            'Only ONE player can score per frame: the player whose furthest puck is closer to the far edge than all of the opponent’s pucks.',
+            'That player scores every one of their pucks that sits ahead of the opponent’s furthest puck (1, 2, 3, or 4 pts for a Hanger).',
+            'Drag any puck to reposition it after a bump, or drag it off the board if knocked into the gutter.'
+          ],
+          winning: 'First player to reach the target score (15 or 21) at the end of a frame wins. In 1-Player mode, reach the target score in as few frames as possible.'
+        },
+        horsecollar: {
+          title: 'Horse Collar (51)',
+          objective: 'Be the first player to reach 51 points by landing pucks in the 3-point zone or Hangers.',
+          scoring: [
+            '1-point and 2-point zones score 0 points in Horse Collar.',
+            'Only pucks in the 3-point zone (3 pts) and Hangers (4 pts) count.',
+            'All qualifying pucks for both players score at the end of each frame.'
+          ],
+          winning: 'First player to reach 51 or more points wins.'
+        },
+        allscore: {
+          title: 'All-Score 21',
+          objective: 'A fast, beginner-friendly race to 21 points where every puck on the board counts.',
+          scoring: [
+            'Players alternate sliding 4 pucks each per frame.',
+            'At the end of the frame, both players keep all points from their own pucks in the 1, 2, 3, and Hanger (4) zones.'
+          ],
+          winning: 'First player to reach 21 or more points wins (if both cross 21 in the same frame, higher score wins).'
+        },
+        tenframe: {
+          title: '10-Frame Challenge',
+          objective: 'Score as many total points as possible across 10 frames.',
+          scoring: [
+            'Play exactly 10 frames of 4 pucks per player.',
+            'Every puck in the 1, 2, 3, or Hanger (4) zone adds to your total score.'
+          ],
+          winning: 'The player with the highest total score after Frame 10 wins.'
+        }
+      };
+
+      let state = {
+        gameId: 'knockoff',
+        playerCount: 2,
+        targetScore: 15,
+        soundEnabled: true,
+        names: ['Red', 'Blue'],
+        frame: 1,
+        hammer: 1, // who throws last (0 or 1); first thrower is 1 - hammer
+        activePlayer: 0,
+        scores: [0, 0],
+        pucksThrown: [0, 0], // pucks used this frame (max 4 each)
+        pucks: [], // { id, player, xPct, yPct }
+        nextPuckId: 1,
+        winner: null,
+        history: []
+      };
+
+      // Audio
+      let audioCtx = null;
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          if (type === 'place') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(210, now);
+            osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc.start(now);
+            osc.stop(now + 0.07);
+          } else if (type === 'score') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(587.33, now + 0.07);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.start(now);
+            osc.stop(now + 0.2);
+          } else if (type === 'win') {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              const o = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              o.type = 'triangle';
+              o.frequency.setValueAtTime(f, now + i * 0.08);
+              g.gain.setValueAtTime(0.15, now + i * 0.08);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+              o.connect(g); g.connect(audioCtx.destination);
+              o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.25);
+            });
+          }
+        } catch (e) {}
+      }
+
+      function zonePointsForY(yPct) {
+        if (yPct < 0 || yPct > 100) return 0;
+        if (yPct < 12) return 4; // Hanger
+        if (yPct < 34) return 3;
+        if (yPct < 58) return 2;
+        if (yPct < 84) return 1;
+        return 0; // Short / foul
+      }
+
+      function computeFrameScoring() {
+        const p0 = state.pucks.filter(p => p.player === 0);
+        const p1 = state.pucks.filter(p => p.player === 1);
+        const scoringIds = new Set();
+        let pts = [0, 0];
+
+        if (state.gameId === 'knockoff' && state.playerCount === 2) {
+          const valid0 = p0.filter(p => zonePointsForY(p.yPct) > 0);
+          const valid1 = p1.filter(p => zonePointsForY(p.yPct) > 0);
+          const best0 = valid0.length ? Math.min(...valid0.map(p => p.yPct)) : 999;
+          const best1 = valid1.length ? Math.min(...valid1.map(p => p.yPct)) : 999;
+
+          if (best0 < best1) {
+            valid0.forEach(p => {
+              if (p.yPct < best1) {
+                pts[0] += zonePointsForY(p.yPct);
+                scoringIds.add(p.id);
+              }
+            });
+          } else if (best1 < best0) {
+            valid1.forEach(p => {
+              if (p.yPct < best0) {
+                pts[1] += zonePointsForY(p.yPct);
+                scoringIds.add(p.id);
+              }
+            });
+          }
+        } else {
+          state.pucks.forEach(p => {
+            let val = zonePointsForY(p.yPct);
+            if (state.gameId === 'horsecollar' && val < 3) val = 0;
+            if (val > 0) {
+              pts[p.player] += val;
+              scoringIds.add(p.id);
+            }
+          });
+        }
+
+        return { pts, scoringIds };
+      }
+
+      function initGame() {
+        state.frame = 1;
+        state.hammer = state.playerCount === 2 ? 1 : 0;
+        state.activePlayer = state.playerCount === 2 ? 0 : 0;
+        state.scores = [0, 0];
+        state.pucksThrown = [0, 0];
+        state.pucks = [];
+        state.winner = null;
+        state.history = [];
+        renderAll();
+      }
+
+      function pushHistory() {
+        state.history.push(JSON.stringify({
+          frame: state.frame,
+          hammer: state.hammer,
+          activePlayer: state.activePlayer,
+          scores: [...state.scores],
+          pucksThrown: [...state.pucksThrown],
+          pucks: state.pucks.map(p => ({ ...p })),
+          winner: state.winner
+        }));
+        if (state.history.length > 60) state.history.shift();
+      }
+
+      function undoLast() {
+        if (!state.history.length) return;
+        const snap = JSON.parse(state.history.pop());
+        Object.assign(state, snap);
+        closeModal('winnerModal');
+        renderAll();
+      }
+
+      function advanceThrower() {
+        if (state.playerCount === 1) {
+          state.activePlayer = 0;
+          return;
+        }
+        const other = 1 - state.activePlayer;
+        if (state.pucksThrown[other] < 4) {
+          state.activePlayer = other;
+        } else if (state.pucksThrown[state.activePlayer] < 4) {
+          // keep current player if other is out of pucks
+        }
+      }
+
+      function placePuck(xPct, yPct) {
+        if (state.winner) return;
+        const pIdx = state.activePlayer;
+        if (state.pucksThrown[pIdx] >= 4) return;
+
+        pushHistory();
+        state.pucksThrown[pIdx] += 1;
+        if (xPct !== null && yPct !== null) {
+          state.pucks.push({
+            id: state.nextPuckId++,
+            player: pIdx,
+            xPct: Math.max(6, Math.min(94, xPct)),
+            yPct: Math.max(3, Math.min(97, yPct))
+          });
+        }
+        playSound('place');
+        advanceThrower();
+        renderAll();
+      }
+
+      function scoreFrame() {
+        if (state.winner) return;
+        pushHistory();
+        const { pts } = computeFrameScoring();
+        state.scores[0] += pts[0];
+        state.scores[1] += pts[1];
+
+        const goal = state.gameId === 'knockoff' ? state.targetScore
+          : state.gameId === 'horsecollar' ? 51
+          : state.gameId === 'allscore' ? 21
+          : Infinity;
+
+        if (state.gameId === 'tenframe') {
+          if (state.frame >= 10) {
+            finishByScore();
+            return;
+          }
+        } else {
+          const p0Won = state.scores[0] >= goal;
+          const p1Won = state.playerCount === 2 && state.scores[1] >= goal;
+          if (p0Won || p1Won) {
+            finishByScore();
+            return;
+          }
+        }
+
+        state.frame += 1;
+        state.pucks = [];
+        state.pucksThrown = [0, 0];
+        if (state.playerCount === 2) {
+          state.hammer = 1 - state.hammer;
+          state.activePlayer = 1 - state.hammer;
+        } else {
+          state.activePlayer = 0;
+        }
+        playSound('score');
+        renderAll();
+      }
+
+      function finishByScore() {
+        playSound('win');
+        if (state.playerCount === 1) {
+          state.winner = { idx: 0 };
+          document.getElementById('winnerTitle').textContent = `${state.names[0]} Finished!`;
+          document.getElementById('winnerSub').textContent = `Scored ${state.scores[0]} points in ${state.frame} frames.`;
+        } else {
+          const s0 = state.scores[0], s1 = state.scores[1];
+          if (s0 > s1) {
+            state.winner = { idx: 0 };
+            document.getElementById('winnerTitle').textContent = `${state.names[0]} Wins!`;
+            document.getElementById('winnerSub').textContent = `Final score: ${s0} – ${s1}`;
+          } else if (s1 > s0) {
+            state.winner = { idx: 1 };
+            document.getElementById('winnerTitle').textContent = `${state.names[1]} Wins!`;
+            document.getElementById('winnerSub').textContent = `Final score: ${s1} – ${s0}`;
+          } else {
+            state.winner = { idx: 0 };
+            document.getElementById('winnerTitle').textContent = `Tie Game!`;
+            document.getElementById('winnerSub').textContent = `Both players finished at ${s0} points.`;
+          }
+        }
+        renderAll();
+        openModal('winnerModal');
+      }
+
+      // =========================================================
+      // WIN COMBO ADVISOR
+      // =========================================================
+      function getWinAdvisor() {
+        if (state.winner) return null;
+        const pIdx = state.activePlayer;
+        const { pts } = computeFrameScoring();
+        const projected = state.scores[pIdx] + pts[pIdx];
+        const goal = state.gameId === 'knockoff' ? state.targetScore
+          : state.gameId === 'horsecollar' ? 51
+          : state.gameId === 'allscore' ? 21
+          : null;
+
+        if (goal !== null) {
+          const rem = goal - state.scores[pIdx];
+          if (rem <= 0) return { label: 'Winning!', pills: ['Hold lead to end frame'] };
+          const maxPossible = state.gameId === 'horsecollar' ? 8 : 6;
+          if (rem <= maxPossible) {
+            const pucksLeft = 4 - state.pucksThrown[pIdx];
+            if (state.gameId === 'horsecollar') {
+              const combos = rem <= 3 ? ['3-Zone'] : rem === 4 ? ['Hanger (4)'] : rem <= 6 ? ['3-Zone', '3-Zone'] : ['Hanger (4)', '3-Zone'];
+              return { label: `Need ${rem}`, pills: combos };
+            }
+            const combos = [];
+            let left = rem;
+            for (let i = 0; i < Math.max(1, pucksLeft) && left > 0; i++) {
+              if (left >= 4) { combos.push('Hanger (4)'); left -= 4; }
+              else if (left === 3) { combos.push('3-Zone'); left -= 3; }
+              else if (left === 2) { combos.push('2-Zone'); left -= 2; }
+              else { combos.push('1-Zone'); left -= 1; }
+            }
+            if (left === 0) return { label: `Need ${rem}`, pills: combos };
+            return { label: `Need ${rem}`, pills: [`Max ${pucksLeft * 4} pts left`] };
+          }
+        } else if (state.gameId === 'tenframe' && state.frame === 10 && state.playerCount === 2) {
+          const oppProj = state.scores[1 - pIdx] + pts[1 - pIdx];
+          const need = oppProj - projected + 1;
+          if (need > 0 && need <= 12) {
+            return { label: `Need +${need}`, pills: [need <= 4 ? (need === 4 ? 'Hanger (4)' : `${need}-Zone`) : '3-Zone + 2-Zone'] };
+          }
+        }
+        return null;
+      }
+
+      // =========================================================
+      // RENDERING
+      // =========================================================
+      function renderAll() {
+        const gameObj = GAMES.find(g => g.id === state.gameId);
+        document.getElementById('headerGameLabel').textContent = `${gameObj.name} • ${state.playerCount}P`;
+
+        const { pts, scoringIds } = computeFrameScoring();
+
+        // Scoreboard
+        const sb = document.getElementById('scoreboard');
+        sb.className = `scoreboard ${state.playerCount === 1 ? 'single' : ''}`;
+        sb.innerHTML = Array.from({ length: state.playerCount }).map((_, idx) => {
+          const isActive = idx === state.activePlayer && !state.winner && state.pucksThrown[idx] < 4;
+          const pClass = idx === 0 ? 'p1' : 'p2';
+          const avail = 4 - state.pucksThrown[idx];
+          const rackHtml = [0, 1, 2, 3].map(i =>
+            `<span class="rack-puck ${i < avail ? 'avail' : ''} ${pClass}"></span>`
+          ).join('');
+          return `
+            <div class="player-card ${isActive ? 'active' : ''} ${pClass}">
+              <div class="player-top">
+                <span class="player-name"><span class="puck-dot ${pClass}"></span>${escapeHtml(state.names[idx])}</span>
+                <span class="turn-badge">Slide</span>
+              </div>
+              <div class="player-main">
+                <span class="player-score">${state.scores[idx]}</span>
+                <div class="puck-rack">${rackHtml}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Frame bar
+        const frameMax = state.gameId === 'tenframe' ? '/10' : '';
+        document.getElementById('frameLabel').textContent = `Frame ${state.frame}${frameMax}`;
+        let liveText = 'Tap board to place puck';
+        if (state.pucks.length > 0) {
+          if (state.playerCount === 1) {
+            liveText = `Frame pts: +${pts[0]}`;
+          } else if (pts[0] > 0) {
+            liveText = `${state.names[0]} leads frame (+${pts[0]})`;
+          } else if (pts[1] > 0) {
+            liveText = `${state.names[1]} leads frame (+${pts[1]})`;
+          } else {
+            liveText = 'Frame tied (0 pts)';
+          }
+        }
+        document.getElementById('frameLiveLabel').textContent = liveText;
+
+        // Advisor
+        const adv = getWinAdvisor();
+        const advEl = document.getElementById('advisorBanner');
+        if (adv) {
+          advEl.classList.remove('hidden');
+          document.getElementById('advisorLabel').textContent = adv.label;
+          document.getElementById('advisorCombos').innerHTML = adv.pills.map(p => `<span class="combo-pill">${p}</span>`).join('');
+        } else {
+          advEl.classList.add('hidden');
+        }
+
+        // Render pucks on board
+        const board = document.getElementById('boardSurface');
+        board.querySelectorAll('.puck').forEach(el => el.remove());
+        state.pucks.forEach(p => {
+          const el = document.createElement('div');
+          const val = zonePointsForY(p.yPct);
+          el.className = `puck ${p.player === 0 ? 'p1' : 'p2'} ${scoringIds.has(p.id) ? 'scoring' : ''}`;
+          el.style.left = `${p.xPct}%`;
+          el.style.top = `${p.yPct}%`;
+          el.dataset.id = p.id;
+          el.textContent = val > 0 ? val : '0';
+          board.appendChild(el);
+        });
+
+        document.getElementById('btnUndo').disabled = state.history.length === 0;
+        document.getElementById('btnGutter').disabled = state.pucksThrown[state.activePlayer] >= 4 || !!state.winner;
+        document.getElementById('btnSound').textContent = state.soundEnabled ? '🔊' : '🔇';
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      // =========================================================
+      // BOARD POINTER INTERACTION (TAP TO PLACE, DRAG TO MOVE/REMOVE)
+      // =========================================================
+      const boardSurface = document.getElementById('boardSurface');
+      let draggingPuckId = null;
+      let dragMoved = false;
+
+      boardSurface.addEventListener('pointerdown', e => {
+        if (state.winner) return;
+        const puckEl = e.target.closest('.puck');
+        if (puckEl) {
+          draggingPuckId = parseInt(puckEl.dataset.id, 10);
+          dragMoved = false;
+          pushHistory();
+          puckEl.classList.add('dragging');
+          boardSurface.setPointerCapture(e.pointerId);
+          return;
+        }
+        const rect = boardSurface.getBoundingClientRect();
+        const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+        const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+        placePuck(xPct, yPct);
+      });
+
+      boardSurface.addEventListener('pointermove', e => {
+        if (draggingPuckId === null) return;
+        dragMoved = true;
+        const rect = boardSurface.getBoundingClientRect();
+        const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+        const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+        const puckObj = state.pucks.find(p => p.id === draggingPuckId);
+        if (!puckObj) return;
+        puckObj.xPct = xPct;
+        puckObj.yPct = yPct;
+        const el = boardSurface.querySelector(`.puck[data-id="${draggingPuckId}"]`);
+        if (el) {
+          el.style.left = `${xPct}%`;
+          el.style.top = `${yPct}%`;
+          const val = zonePointsForY(yPct);
+          el.textContent = (xPct < 0 || xPct > 100 || yPct < 0 || yPct > 100) ? '×' : val;
+        }
+      });
+
+      boardSurface.addEventListener('pointerup', e => {
+        if (draggingPuckId === null) return;
+        const puckObj = state.pucks.find(p => p.id === draggingPuckId);
+        if (puckObj) {
+          // If dragged outside board edges, remove puck (knocked off!)
+          if (puckObj.xPct < 0 || puckObj.xPct > 100 || puckObj.yPct < 0 || puckObj.yPct > 100) {
+            state.pucks = state.pucks.filter(p => p.id !== draggingPuckId);
+          } else if (!dragMoved) {
+            // Unmodified tap on existing puck: pop history since nothing moved
+            state.history.pop();
+          }
+        }
+        draggingPuckId = null;
+        renderAll();
+      });
+
+      // =========================================================
+      // MODALS & CONTROLS
+      // =========================================================
+      let draftSetup = { gameId: 'knockoff', playerCount: 2, targetScore: 15 };
+
+      function openModal(id) { document.getElementById(id).classList.add('open'); }
+      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+      function renderSetupModal() {
+        document.getElementById('btnMode1P').classList.toggle('active', draftSetup.playerCount === 1);
+        document.getElementById('btnMode2P').classList.toggle('active', draftSetup.playerCount === 2);
+        document.getElementById('inputP2').style.display = draftSetup.playerCount === 2 ? 'block' : 'none';
+        document.getElementById('targetScoreGroup').style.display = draftSetup.gameId === 'knockoff' ? 'flex' : 'none';
+        document.getElementById('btnTarget15').classList.toggle('active', draftSetup.targetScore === 15);
+        document.getElementById('btnTarget21').classList.toggle('active', draftSetup.targetScore === 21);
+
+        document.getElementById('gameGrid').innerHTML = GAMES.map(g => `
+          <button class="game-card ${draftSetup.gameId === g.id ? 'active' : ''}" data-game="${g.id}">
+            <span class="game-card-title">${g.name}</span>
+            <span class="game-card-desc">${g.shortDesc}</span>
+          </button>
+        `).join('');
+      }
+
+      function renderRulesModal(gameId) {
+        const r = RULES[gameId];
+        document.getElementById('rulesModalTitle').textContent = r.title;
+        document.getElementById('rulesTabs').innerHTML = GAMES.map(g => `
+          <button class="rules-tab ${g.id === gameId ? 'active' : ''}" data-rule-game="${g.id}">${g.name}</button>
+        `).join('');
+        document.getElementById('rulesContent').innerHTML = `
+          <div class="rules-section">
+            <h4>Objective</h4>
+            <p>${r.objective}</p>
+          </div>
+          <div class="rules-section">
+            <h4>Scoring</h4>
+            <ul>${r.scoring.map(s => `<li>${s}</li>`).join('')}</ul>
+          </div>
+          <div class="rules-section">
+            <h4>How to Win</h4>
+            <p>${r.winning}</p>
+          </div>
+        `;
+      }
+
+      document.getElementById('btnOpenSetup').addEventListener('click', () => {
+        draftSetup = { gameId: state.gameId, playerCount: state.playerCount, targetScore: state.targetScore };
+        document.getElementById('inputP1').value = state.names[0];
+        document.getElementById('inputP2').value = state.names[1];
+        renderSetupModal();
+        openModal('setupModal');
+      });
+
+      document.getElementById('btnMode1P').addEventListener('click', () => { draftSetup.playerCount = 1; renderSetupModal(); });
+      document.getElementById('btnMode2P').addEventListener('click', () => { draftSetup.playerCount = 2; renderSetupModal(); });
+      document.getElementById('btnTarget15').addEventListener('click', () => { draftSetup.targetScore = 15; renderSetupModal(); });
+      document.getElementById('btnTarget21').addEventListener('click', () => { draftSetup.targetScore = 21; renderSetupModal(); });
+
+      document.getElementById('gameGrid').addEventListener('click', e => {
+        const card = e.target.closest('.game-card');
+        if (!card) return;
+        draftSetup.gameId = card.dataset.game;
+        renderSetupModal();
+      });
+
+      document.getElementById('btnStartGame').addEventListener('click', () => {
+        state.gameId = draftSetup.gameId;
+        state.playerCount = draftSetup.playerCount;
+        state.targetScore = draftSetup.targetScore;
+        state.names = [
+          document.getElementById('inputP1').value.trim() || 'Red',
+          document.getElementById('inputP2').value.trim() || 'Blue'
+        ];
+        closeModal('setupModal');
+        initGame();
+      });
+
+      document.getElementById('btnOpenRules').addEventListener('click', () => {
+        renderRulesModal(state.gameId);
+        openModal('rulesModal');
+      });
+
+      document.getElementById('rulesTabs').addEventListener('click', e => {
+        const tab = e.target.closest('.rules-tab');
+        if (tab) renderRulesModal(tab.dataset.ruleGame);
+      });
+
+      document.getElementById('btnSound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        renderAll();
+      });
+
+      document.getElementById('btnGutter').addEventListener('click', () => placePuck(null, null));
+      document.getElementById('btnUndo').addEventListener('click', undoLast);
+      document.getElementById('btnScoreFrame').addEventListener('click', scoreFrame);
+
+      document.getElementById('btnPlayAgain').addEventListener('click', () => {
+        closeModal('winnerModal');
+        initGame();
+      });
+
+      document.getElementById('btnChangeGameFromWin').addEventListener('click', () => {
+        closeModal('winnerModal');
+        document.getElementById('btnOpenSetup').click();
+      });
+
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+
+      document.querySelectorAll('.modal-backdrop').forEach(bd => {
+        bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+      });
+
+      initGame();
+    })();
+  </script>
+</body>
+</html>

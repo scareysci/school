@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PoolKeeper — 8-Ball, 9-Ball & Cutthroat Scorekeeper</title>
+  <style>
+    :root {
+      --bg: #090e12;
+      --surface: #121a22;
+      --surface-2: #1a2632;
+      --border: #253545;
+      --felt: #0f5132;
+      --felt-dark: #093621;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --gold: #f59e0b;
+      --gold-bg: rgba(245, 158, 11, 0.15);
+      --c0: #38bdf8;
+      --c1: #f472b6;
+      --c2: #4ade80;
+      --c3: #fbbf24;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: calc(8px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+      gap: 8px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-ball {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #475569, #020617);
+      border: 1px solid #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8px;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn, .game-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      height: 36px;
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .game-pill { background: var(--surface-2); }
+    .icon-btn:active, .game-pill:active { transform: scale(0.96); }
+
+    /* Players Grid (1-4 players) */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .scoreboard.single { grid-template-columns: 1fr; }
+
+    .player-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.2s, opacity 0.2s;
+    }
+
+    .player-card.eliminated {
+      opacity: 0.42;
+    }
+
+    .player-card.active.p0 { border-color: var(--c0); background: linear-gradient(180deg, rgba(56,189,248,0.14), var(--surface)); }
+    .player-card.active.p1 { border-color: var(--c1); background: linear-gradient(180deg, rgba(244,114,182,0.14), var(--surface)); }
+    .player-card.active.p2 { border-color: var(--c2); background: linear-gradient(180deg, rgba(74,222,128,0.14), var(--surface)); }
+    .player-card.active.p3 { border-color: var(--c3); background: linear-gradient(180deg, rgba(251,191,36,0.14), var(--surface)); }
+
+    .player-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .player-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-card.active .player-name { color: var(--text); }
+
+    .turn-badge {
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .player-card.active.p0 .turn-badge { display: inline-block; background: var(--c0); color: #06131f; }
+    .player-card.active.p1 .turn-badge { display: inline-block; background: var(--c1); color: #1f0614; }
+    .player-card.active.p2 .turn-badge { display: inline-block; background: var(--c2); color: #052e16; }
+    .player-card.active.p3 .turn-badge { display: inline-block; background: var(--c3); color: #1c1002; }
+
+    .player-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .player-score {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .player-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    /* Rack Info Bar */
+    .rack-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .rack-status { color: var(--muted); }
+
+    /* Win Advisor */
+    .advisor {
+      background: var(--gold-bg);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 12px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .advisor.hidden { display: none; }
+
+    .advisor-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .advisor-combos {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .combo-pill {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    /* Felt Table Ball Tray */
+    .table-felt {
+      flex: 1;
+      min-height: 250px;
+      background: radial-gradient(ellipse at center, var(--felt) 0%, var(--felt-dark) 100%);
+      border: 8px solid #452616;
+      border-radius: 20px;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.6);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .felt-hint {
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.72);
+      text-align: center;
+    }
+
+    .ball-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 340px;
+      justify-items: center;
+    }
+
+    .ball-grid.nine-ball {
+      grid-template-columns: repeat(3, 1fr);
+      max-width: 240px;
+      gap: 14px;
+    }
+
+    .pool-ball {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 5px 10px rgba(0, 0, 0, 0.5), inset -3px -4px 8px rgba(0, 0, 0, 0.35), inset 3px 3px 6px rgba(255, 255, 255, 0.35);
+      transition: transform 0.12s, opacity 0.2s, box-shadow 0.2s;
+      overflow: hidden;
+    }
+
+    .pool-ball:active { transform: scale(0.91); }
+
+    .pool-ball.potted {
+      opacity: 0.22;
+      transform: scale(0.86);
+      box-shadow: none;
+    }
+
+    .pool-ball.on-ball {
+      box-shadow: 0 0 0 3.5px #f59e0b, 0 0 14px rgba(245, 158, 11, 0.75), 0 5px 10px rgba(0,0,0,0.5);
+    }
+
+    .pool-ball.stripe {
+      background: #f8fafc !important;
+    }
+
+    .pool-ball.stripe::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 22%;
+      bottom: 22%;
+      background: var(--ball-color);
+    }
+
+    .ball-num {
+      position: relative;
+      z-index: 2;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    .ctrl-btn {
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .ctrl-btn:active { transform: scale(0.97); }
+    .ctrl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .ctrl-btn.foul { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .ctrl-btn.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    @media (min-width: 520px) {
+      .modal-backdrop { align-items: center; }
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 85dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title { font-size: 17px; font-weight: 800; }
+
+    .modal-close {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .seg-group-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .seg-btn {
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+
+    .game-card {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .game-card.active { border-color: var(--c0); background: rgba(56, 189, 248, 0.14); }
+    .game-card-title { font-size: 14px; font-weight: 800; }
+    .game-card-desc { font-size: 11px; color: var(--muted); }
+
+    .text-input {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      width: 100%;
+    }
+
+    .rules-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .rules-tab {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .rules-tab.active { background: var(--c0); border-color: var(--c0); color: #06131f; }
+
+    .rules-section {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .rules-section h4 {
+      margin: 0 0 6px;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--c0);
+    }
+
+    .rules-section p, .rules-section ul { margin: 0; color: #cbd5e1; font-size: 13.5px; }
+    .rules-section ul { padding-left: 18px; }
+
+    .winner-banner { text-align: center; padding: 12px 6px; }
+    .winner-trophy { font-size: 46px; line-height: 1; margin-bottom: 8px; }
+    .winner-title { font-size: 22px; font-weight: 900; margin-bottom: 4px; }
+    .winner-sub { color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-ball">8</span>
+        <span>PoolKeeper</span>
+      </div>
+      <div class="header-actions">
+        <button class="game-pill" id="btnOpenSetup">
+          <span id="headerGameLabel">8-Ball • 2P</span>
+          <span>▾</span>
+        </button>
+        <button class="icon-btn" id="btnOpenRules">? Rules</button>
+        <button class="icon-btn" id="btnSound">🔊</button>
+      </div>
+    </header>
+
+    <section class="scoreboard" id="scoreboard"></section>
+
+    <section class="rack-bar">
+      <span id="rackLabel">Rack 1 • Race to 3</span>
+      <span class="rack-status" id="rackStatusLabel">Open Table</span>
+    </section>
+
+    <section class="advisor hidden" id="advisorBanner">
+      <span class="advisor-label" id="advisorLabel">On Target</span>
+      <div class="advisor-combos" id="advisorCombos"></div>
+    </section>
+
+    <main class="table-felt">
+      <div class="ball-grid" id="ballGrid"></div>
+      <div class="felt-hint" id="feltHint">Tap a ball when pocketed</div>
+    </main>
+
+    <footer class="controls">
+      <button class="ctrl-btn foul" id="btnFoul">Foul / Scratch</button>
+      <button class="ctrl-btn" id="btnUndo" disabled>↩ Undo</button>
+      <button class="ctrl-btn primary" id="btnNextTurn">Next Turn →</button>
+    </footer>
+  </div>
+
+  <!-- Setup Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Pool Setup</span>
+        <button class="modal-close" data-close="setupModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label">Players (1–4)</span>
+          <div class="seg-group-4" id="playerCountGroup">
+            <button class="seg-btn" data-pc="1">1P</button>
+            <button class="seg-btn active" data-pc="2">2P</button>
+            <button class="seg-btn" data-pc="3">3P</button>
+            <button class="seg-btn" data-pc="4">4P</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label">Select Game</span>
+          <div class="game-grid" id="gameGrid"></div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label" id="raceLabel">Race To (Racks)</span>
+          <div class="seg-group-4" id="raceGroup">
+            <button class="seg-btn" data-race="1">1</button>
+            <button class="seg-btn active" data-race="3">3</button>
+            <button class="seg-btn" data-race="5">5</button>
+            <button class="seg-btn" data-race="7">7</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="form-label">Player Names</span>
+          <div id="playerInputs" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;"></div>
+        </div>
+
+        <button class="ctrl-btn primary" id="btnStartGame" style="width:100%;">Start New Match</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div class="modal-backdrop" id="rulesModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="rulesModalTitle">Game Rules</span>
+        <button class="modal-close" data-close="rulesModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="rules-tabs" id="rulesTabs"></div>
+        <div id="rulesContent" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rack / Match Complete Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="winnerModalHeader">Rack Complete</span>
+        <button class="modal-close" data-close="winnerModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="winner-banner">
+          <div class="winner-trophy" id="winnerEmoji">🎱</div>
+          <div class="winner-title" id="winnerTitle">Player 1 Wins Rack!</div>
+          <div class="winner-sub" id="winnerSub">Leads 1 – 0</div>
+        </div>
+        <button class="ctrl-btn primary" id="btnNextRackOrMatch" style="width:100%;">Next Rack →</button>
+        <button class="ctrl-btn" id="btnChangeGameFromWin" style="width:100%;">Change Game</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const BALL_COLORS = {
+        1: '#eab308', 2: '#2563eb', 3: '#dc2626', 4: '#7c3aed',
+        5: '#ea580c', 6: '#16a34a', 7: '#7f1d1d', 8: '#0f172a',
+        9: '#eab308', 10: '#2563eb', 11: '#dc2626', 12: '#7c3aed',
+        13: '#ea580c', 14: '#16a34a', 15: '#7f1d1d'
+      };
+
+      const GAMES = [
+        { id: '8ball', name: '8-Ball', shortDesc: 'Solids vs Stripes + 8' },
+        { id: '9ball', name: '9-Ball', shortDesc: 'Lowest ball first to 9' },
+        { id: '9points', name: '9-Ball Points', shortDesc: '1 pt/ball, 2 pts for 9' },
+        { id: 'cutthroat', name: 'Cutthroat', shortDesc: '3–4P protect your balls' }
+      ];
+
+      const RULES = {
+        '8ball': {
+          title: '8-Ball',
+          objective: 'Pocket all 7 balls in your assigned group (Solids 1–7 or Stripes 9–15), then legally pocket the 8-ball.',
+          scoring: [
+            'The table starts Open. The first player to legally pocket a Solid or Stripe claims that group.',
+            'Tap any ball as it is pocketed. Keep shooting until you miss or foul.',
+            'Pocketing the 8-ball before clearing your group (or scratching on the 8-ball) loses the rack.'
+          ],
+          winning: 'First player to win the target number of racks (Race to 1, 3, 5, or 7) wins the match. With 3–4 players, players rotate turns or play King of the Table.'
+        },
+        '9ball': {
+          title: '9-Ball (Rack Match)',
+          objective: 'Always contact the lowest-numbered ball on the table first, and legally pocket the 9-ball to win the rack.',
+          scoring: [
+            'Balls 1 through 9 are racked in a diamond.',
+            'The gold ring highlights the current lowest ball ("On Ball").',
+            'Any ball pocketed on a legal hit (including a combo into the 9-ball) counts, and the shooter continues.'
+          ],
+          winning: 'Pocket the 9-ball on a legal shot to win the rack. First player to reach the target rack count wins.'
+        },
+        '9points': {
+          title: '9-Ball Points (Ring Game)',
+          objective: 'Great for 2–4 players! Earn points for every ball pocketed instead of only winning on the 9-ball.',
+          scoring: [
+            'Balls 1 through 8 are worth 1 point each when pocketed.',
+            'The 9-ball is worth 2 points and ends the rack (10 total points available per rack).',
+            'You must still hit the lowest-numbered ball first.'
+          ],
+          winning: 'First player to reach the target point goal (e.g., 15, 25, or 35 points) wins.'
+        },
+        'cutthroat': {
+          title: 'Cutthroat (3–4 Players)',
+          objective: 'Protect your own numbered group of balls while pocketing your opponents’ balls to eliminate them.',
+          scoring: [
+            '3 Players: Player 1 = 1–5, Player 2 = 6–10, Player 3 = 11–15.',
+            '4 Players: P1 = 1–3, P2 = 4–6, P3 = 7–9, P4 = 10–12 (13–15 removed).',
+            'If all of a player’s balls are pocketed, that player is eliminated from the rack.'
+          ],
+          winning: 'The last player with at least one ball remaining on the table wins the rack!'
+        }
+      };
+
+      let state = {
+        gameId: '8ball',
+        playerCount: 2,
+        raceTo: 3,
+        soundEnabled: true,
+        names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
+        rack: 1,
+        activePlayer: 0,
+        scores: [0, 0, 0, 0], // racks won (or points in 9points)
+        groups: [null, null, null, null], // 'solids' | 'stripes' for 8ball
+        cutthroatRanges: [],
+        potted: new Set(),
+        matchWinner: null,
+        rackWinner: null,
+        history: []
+      };
+
+      let audioCtx = null;
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          if (type === 'pot') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.start(now); osc.stop(now + 0.09);
+          } else if (type === 'foul') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.linearRampToValueAtTime(95, now + 0.18);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+          } else if (type === 'win') {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              const o = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              o.type = 'triangle';
+              o.frequency.setValueAtTime(f, now + i * 0.08);
+              g.gain.setValueAtTime(0.15, now + i * 0.08);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+              o.connect(g); g.connect(audioCtx.destination);
+              o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.25);
+            });
+          }
+        } catch (e) {}
+      }
+
+      function computeCutthroatRanges(pc) {
+        if (pc === 3) return [[1,2,3,4,5], [6,7,8,9,10], [11,12,13,14,15]];
+        if (pc === 4) return [[1,2,3], [4,5,6], [7,8,9], [10,11,12]];
+        if (pc === 2) return [[1,2,3,4,5,6,7], [9,10,11,12,13,14,15]];
+        return [[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]];
+      }
+
+      function getTargetGoal() {
+        if (state.gameId === '9points') {
+          return state.raceTo === 1 ? 10 : state.raceTo === 3 ? 20 : state.raceTo === 5 ? 30 : 50;
+        }
+        return state.raceTo;
+      }
+
+      function initMatch() {
+        state.rack = 1;
+        state.activePlayer = 0;
+        state.scores = [0, 0, 0, 0];
+        state.matchWinner = null;
+        state.history = [];
+        initRack();
+      }
+
+      function initRack() {
+        state.potted = new Set();
+        state.groups = [null, null, null, null];
+        state.rackWinner = null;
+        state.cutthroatRanges = computeCutthroatRanges(state.playerCount);
+        renderAll();
+      }
+
+      function pushHistory() {
+        state.history.push(JSON.stringify({
+          rack: state.rack,
+          activePlayer: state.activePlayer,
+          scores: [...state.scores],
+          groups: [...state.groups],
+          potted: Array.from(state.potted),
+          matchWinner: state.matchWinner,
+          rackWinner: state.rackWinner
+        }));
+        if (state.history.length > 60) state.history.shift();
+      }
+
+      function undoLast() {
+        if (!state.history.length) return;
+        const snap = JSON.parse(state.history.pop());
+        state.rack = snap.rack;
+        state.activePlayer = snap.activePlayer;
+        state.scores = snap.scores;
+        state.groups = snap.groups;
+        state.potted = new Set(snap.potted);
+        state.matchWinner = snap.matchWinner;
+        state.rackWinner = snap.rackWinner;
+        closeModal('winnerModal');
+        renderAll();
+      }
+
+      function isPlayerEliminated(idx) {
+        if (state.gameId !== 'cutthroat') return false;
+        const balls = state.cutthroatRanges[idx] || [];
+        return balls.every(b => state.potted.has(b));
+      }
+
+      function nextTurn() {
+        if (state.matchWinner || state.rackWinner !== null) return;
+        pushHistory();
+        advanceActivePlayer();
+        renderAll();
+      }
+
+      function advanceActivePlayer() {
+        if (state.playerCount <= 1) return;
+        for (let step = 1; step <= state.playerCount; step++) {
+          const cand = (state.activePlayer + step) % state.playerCount;
+          if (!isPlayerEliminated(cand)) {
+            state.activePlayer = cand;
+            return;
+          }
+        }
+      }
+
+      function handleFoul() {
+        if (state.matchWinner || state.rackWinner !== null) return;
+        playSound('foul');
+        nextTurn();
+      }
+
+      function getRemainingGroupCount(idx) {
+        const g = state.groups[idx];
+        if (!g) return 7;
+        const start = g === 'solids' ? 1 : 9;
+        let rem = 0;
+        for (let b = start; b < start + 7; b++) {
+          if (!state.potted.has(b)) rem++;
+        }
+        return rem;
+      }
+
+      function tapBall(num) {
+        if (state.matchWinner || state.rackWinner !== null) return;
+        pushHistory();
+
+        if (state.potted.has(num)) {
+          state.potted.delete(num);
+          if (state.gameId === '9points') {
+            state.scores[state.activePlayer] = Math.max(0, state.scores[state.activePlayer] - (num === 9 ? 2 : 1));
+          }
+          renderAll();
+          return;
+        }
+
+        state.potted.add(num);
+        const pIdx = state.activePlayer;
+
+        if (state.gameId === '8ball') {
+          if (num === 8) {
+            const rem = getRemainingGroupCount(pIdx);
+            if (state.groups[pIdx] && rem === 0) {
+              winRack(pIdx, `${state.names[pIdx]} sank the 8-ball!`);
+            } else {
+              // Early 8-ball! Opponent (next player) wins rack
+              const opp = state.playerCount > 1 ? (pIdx + 1) % state.playerCount : 0;
+              winRack(opp, `${state.names[pIdx]} sank the 8-ball early!`);
+            }
+            return;
+          }
+          // Assign groups on first non-8 ball in 2P
+          if (state.playerCount === 2 && !state.groups[0] && !state.groups[1]) {
+            const g = num <= 7 ? 'solids' : 'stripes';
+            state.groups[pIdx] = g;
+            state.groups[1 - pIdx] = g === 'solids' ? 'stripes' : 'solids';
+          } else if (state.playerCount !== 2 && !state.groups[pIdx]) {
+            state.groups[pIdx] = num <= 7 ? 'solids' : 'stripes';
+          }
+          playSound('pot');
+        } else if (state.gameId === '9ball') {
+          if (num === 9) {
+            winRack(pIdx, `${state.names[pIdx]} pocketed the 9-ball!`);
+            return;
+          }
+          playSound('pot');
+        } else if (state.gameId === '9points') {
+          const pts = num === 9 ? 2 : 1;
+          state.scores[pIdx] += pts;
+          playSound('pot');
+          const goal = getTargetGoal();
+          if (state.scores[pIdx] >= goal) {
+            state.matchWinner = pIdx;
+            playSound('win');
+            showWinnerModal(true, `${state.names[pIdx]} reached ${state.scores[pIdx]} points!`);
+            renderAll();
+            return;
+          }
+          if (num === 9) {
+            winRack(pIdx, `${state.names[pIdx]} closed the rack (+2 pts)!`, true);
+            return;
+          }
+        } else if (state.gameId === 'cutthroat') {
+          playSound('pot');
+          const alive = [];
+          for (let i = 0; i < state.playerCount; i++) {
+            if (!isPlayerEliminated(i)) alive.push(i);
+          }
+          if (alive.length === 1) {
+            winRack(alive[0], `${state.names[alive[0]]} is the last player standing!`);
+            return;
+          }
+          if (isPlayerEliminated(pIdx)) advanceActivePlayer();
+        }
+
+        renderAll();
+      }
+
+      function winRack(winnerIdx, reason, skipScoreInc = false) {
+        state.rackWinner = winnerIdx;
+        if (!skipScoreInc) {
+          state.scores[winnerIdx] += 1;
+        }
+        const goal = getTargetGoal();
+        if (state.gameId !== '9points' && state.scores[winnerIdx] >= goal) {
+          state.matchWinner = winnerIdx;
+          playSound('win');
+          showWinnerModal(true, reason);
+        } else {
+          playSound('win');
+          showWinnerModal(false, reason);
+        }
+        renderAll();
+      }
+
+      function showWinnerModal(isMatch, reason) {
+        document.getElementById('winnerModalHeader').textContent = isMatch ? 'Match Complete' : `Rack ${state.rack} Complete`;
+        document.getElementById('winnerEmoji').textContent = isMatch ? '🏆' : '🎱';
+        const wIdx = isMatch ? state.matchWinner : state.rackWinner;
+        document.getElementById('winnerTitle').textContent = isMatch ? `${state.names[wIdx]} Wins Match!` : `${state.names[wIdx]} Wins Rack!`;
+        document.getElementById('winnerSub').textContent = reason;
+        document.getElementById('btnNextRackOrMatch').textContent = isMatch ? 'Play New Match' : 'Next Rack →';
+        openModal('winnerModal');
+      }
+
+      function getAdvisor() {
+        if (state.matchWinner !== null || state.rackWinner !== null) return null;
+        const pIdx = state.activePlayer;
+
+        if (state.gameId === '8ball') {
+          const g = state.groups[pIdx];
+          if (!g) return null;
+          const rem = getRemainingGroupCount(pIdx);
+          if (rem === 0) return { label: 'To Win Rack', pills: ['8-Ball'] };
+          if (rem <= 2) return { label: 'Almost Out', pills: [`${rem} ${g === 'solids' ? 'Solid' : 'Stripe'}${rem > 1 ? 's' : ''}`, '8-Ball'] };
+        } else if (state.gameId === '9ball' || state.gameId === '9points') {
+          const remaining = [1,2,3,4,5,6,7,8,9].filter(b => !state.potted.has(b));
+          if (remaining.length <= 3 && remaining.length > 0) {
+            return { label: 'Finish Rack', pills: remaining.map(b => `${b}-Ball`) };
+          }
+          if (remaining.length > 0) {
+            return { label: 'On Ball', pills: [`Hit ${remaining[0]}-Ball`] };
+          }
+        } else if (state.gameId === 'cutthroat') {
+          const oppRem = [];
+          for (let i = 0; i < state.playerCount; i++) {
+            if (i === pIdx) continue;
+            const rem = (state.cutthroatRanges[i] || []).filter(b => !state.potted.has(b));
+            if (rem.length > 0) oppRem.push({ name: state.names[i], rem });
+          }
+          if (oppRem.length === 1 && oppRem[0].rem.length <= 2) {
+            return { label: 'To Win', pills: oppRem[0].rem.map(b => `Sink #${b}`) };
+          }
+        }
+        return null;
+      }
+
+      function renderAll() {
+        const gameObj = GAMES.find(g => g.id === state.gameId);
+        document.getElementById('headerGameLabel').textContent = `${gameObj.name} • ${state.playerCount}P`;
+
+        // Scoreboard
+        const sb = document.getElementById('scoreboard');
+        sb.className = `scoreboard ${state.playerCount === 1 ? 'single' : ''}`;
+        sb.innerHTML = Array.from({ length: state.playerCount }).map((_, idx) => {
+          const elim = isPlayerEliminated(idx);
+          const isActive = idx === state.activePlayer && !state.matchWinner && state.rackWinner === null && !elim;
+          let sub = '';
+          if (state.gameId === '8ball') {
+            sub = state.groups[idx] ? (state.groups[idx] === 'solids' ? 'Solids (1–7)' : 'Stripes (9–15)') : 'Open';
+          } else if (state.gameId === '9points') {
+            sub = `Goal: ${getTargetGoal()} pts`;
+          } else if (state.gameId === 'cutthroat') {
+            const range = state.cutthroatRanges[idx] || [];
+            const left = range.filter(b => !state.potted.has(b)).length;
+            sub = elim ? 'Eliminated' : `${range[0]}–${range[range.length - 1]} (${left} left)`;
+          } else {
+            sub = `Race to ${state.raceTo}`;
+          }
+
+          return `
+            <div class="player-card ${isActive ? 'active' : ''} ${elim ? 'eliminated' : ''} p${idx}">
+              <div class="player-top">
+                <span class="player-name">${escapeHtml(state.names[idx])}</span>
+                <span class="turn-badge">Shooting</span>
+              </div>
+              <div class="player-main">
+                <span class="player-score">${state.scores[idx]}</span>
+                <span class="player-sub">${sub}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Rack Bar
+        const goal = getTargetGoal();
+        const unit = state.gameId === '9points' ? 'pts' : 'racks';
+        document.getElementById('rackLabel').textContent = `Rack ${state.rack} • Goal: ${goal} ${unit}`;
+        let statusText = `${state.names[state.activePlayer]}’s turn`;
+        if (state.gameId === '8ball' && !state.groups[0] && !state.groups[1]) {
+          statusText = 'Open Table';
+        }
+        document.getElementById('rackStatusLabel').textContent = statusText;
+
+        // Advisor
+        const adv = getAdvisor();
+        const advEl = document.getElementById('advisorBanner');
+        if (adv) {
+          advEl.classList.remove('hidden');
+          document.getElementById('advisorLabel').textContent = adv.label;
+          document.getElementById('advisorCombos').innerHTML = adv.pills.map(p => `<span class="combo-pill">${p}</span>`).join('');
+        } else {
+          advEl.classList.add('hidden');
+        }
+
+        // Ball Grid
+        const grid = document.getElementById('ballGrid');
+        const isNine = state.gameId === '9ball' || state.gameId === '9points';
+        grid.className = `ball-grid ${isNine ? 'nine-ball' : ''}`;
+        let balls = isNine ? [1,2,3,4,5,6,7,8,9] : [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+        if (state.gameId === 'cutthroat' && state.playerCount === 4) {
+          balls = [1,2,3,4,5,6,7,8,9,10,11,12];
+        }
+        const lowest = isNine ? balls.find(b => !state.potted.has(b)) : null;
+
+        grid.innerHTML = balls.map(n => {
+          const potted = state.potted.has(n);
+          const isStripe = n >= 9;
+          const isOn = isNine && n === lowest;
+          return `
+            <div class="pool-ball ${isStripe ? 'stripe' : ''} ${potted ? 'potted' : ''} ${isOn ? 'on-ball' : ''}"
+                 style="background:${BALL_COLORS[n]}; --ball-color:${BALL_COLORS[n]};"
+                 data-ball="${n}">
+              <span class="ball-num">${n}</span>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('btnUndo').disabled = state.history.length === 0;
+        document.getElementById('btnSound').textContent = state.soundEnabled ? '🔊' : '🔇';
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      // =========================================================
+      // MODALS & EVENTS
+      // =========================================================
+      let draftSetup = { gameId: '8ball', playerCount: 2, raceTo: 3 };
+
+      function openModal(id) { document.getElementById(id).classList.add('open'); }
+      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+      function renderSetupModal() {
+        document.querySelectorAll('#playerCountGroup .seg-btn').forEach(b => {
+          b.classList.toggle('active', parseInt(b.dataset.pc, 10) === draftSetup.playerCount);
+        });
+        document.querySelectorAll('#raceGroup .seg-btn').forEach(b => {
+          b.classList.toggle('active', parseInt(b.dataset.race, 10) === draftSetup.raceTo);
+        });
+        document.getElementById('raceLabel').textContent =
+          draftSetup.gameId === '9points' ? 'Target Points (×10 / 10–50)' : 'Race To (Racks)';
+
+        document.getElementById('gameGrid').innerHTML = GAMES.map(g => `
+          <button class="game-card ${draftSetup.gameId === g.id ? 'active' : ''}" data-game="${g.id}">
+            <span class="game-card-title">${g.name}</span>
+            <span class="game-card-desc">${g.shortDesc}</span>
+          </button>
+        `).join('');
+
+        const inputsEl = document.getElementById('playerInputs');
+        inputsEl.innerHTML = Array.from({ length: draftSetup.playerCount }).map((_, i) => `
+          <input type="text" class="text-input" data-pinput="${i}" value="${escapeHtml(state.names[i] || `Player ${i+1}`)}" placeholder="Player ${i+1}" maxlength="14" />
+        `).join('');
+      }
+
+      function renderRulesModal(gameId) {
+        const r = RULES[gameId];
+        document.getElementById('rulesModalTitle').textContent = r.title;
+        document.getElementById('rulesTabs').innerHTML = GAMES.map(g => `
+          <button class="rules-tab ${g.id === gameId ? 'active' : ''}" data-rule-game="${g.id}">${g.name}</button>
+        `).join('');
+        document.getElementById('rulesContent').innerHTML = `
+          <div class="rules-section"><h4>Objective</h4><p>${r.objective}</p></div>
+          <div class="rules-section"><h4>Scoring</h4><ul>${r.scoring.map(s => `<li>${s}</li>`).join('')}</ul></div>
+          <div class="rules-section"><h4>How to Win</h4><p>${r.winning}</p></div>
+        `;
+      }
+
+      document.getElementById('ballGrid').addEventListener('click', e => {
+        const ball = e.target.closest('.pool-ball');
+        if (!ball) return;
+        tapBall(parseInt(ball.dataset.ball, 10));
+      });
+
+      document.getElementById('btnOpenSetup').addEventListener('click', () => {
+        draftSetup = { gameId: state.gameId, playerCount: state.playerCount, raceTo: state.raceTo };
+        renderSetupModal();
+        openModal('setupModal');
+      });
+
+      document.getElementById('playerCountGroup').addEventListener('click', e => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        draftSetup.playerCount = parseInt(btn.dataset.pc, 10);
+        renderSetupModal();
+      });
+
+      document.getElementById('raceGroup').addEventListener('click', e => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        draftSetup.raceTo = parseInt(btn.dataset.race, 10);
+        renderSetupModal();
+      });
+
+      document.getElementById('gameGrid').addEventListener('click', e => {
+        const card = e.target.closest('.game-card');
+        if (!card) return;
+        draftSetup.gameId = card.dataset.game;
+        if (draftSetup.gameId === 'cutthroat' && draftSetup.playerCount < 3) {
+          draftSetup.playerCount = 3;
+        }
+        renderSetupModal();
+      });
+
+      document.getElementById('btnStartGame').addEventListener('click', () => {
+        document.querySelectorAll('#playerInputs [data-pinput]').forEach(inp => {
+          const i = parseInt(inp.dataset.pinput, 10);
+          state.names[i] = inp.value.trim() || `Player ${i + 1}`;
+        });
+        state.gameId = draftSetup.gameId;
+        state.playerCount = draftSetup.playerCount;
+        state.raceTo = draftSetup.raceTo;
+        closeModal('setupModal');
+        initMatch();
+      });
+
+      document.getElementById('btnOpenRules').addEventListener('click', () => {
+        renderRulesModal(state.gameId);
+        openModal('rulesModal');
+      });
+
+      document.getElementById('rulesTabs').addEventListener('click', e => {
+        const tab = e.target.closest('.rules-tab');
+        if (tab) renderRulesModal(tab.dataset.ruleGame);
+      });
+
+      document.getElementById('btnSound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        renderAll();
+      });
+
+      document.getElementById('btnFoul').addEventListener('click', handleFoul);
+      document.getElementById('btnUndo').addEventListener('click', undoLast);
+      document.getElementById('btnNextTurn').addEventListener('click', nextTurn);
+
+      document.getElementById('btnNextRackOrMatch').addEventListener('click', () => {
+        closeModal('winnerModal');
+        if (state.matchWinner !== null) {
+          initMatch();
+        } else {
+          state.rack += 1;
+          state.activePlayer = (state.rack - 1) % state.playerCount;
+          initRack();
+        }
+      });
+
+      document.getElementById('btnChangeGameFromWin').addEventListener('click', () => {
+        closeModal('winnerModal');
+        document.getElementById('btnOpenSetup').click();
+      });
+
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+
+      document.querySelectorAll('.modal-backdrop').forEach(bd => {
+        bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+      });
+
+      initMatch();
+    })();
+  </script>
+</body>
+</html>
